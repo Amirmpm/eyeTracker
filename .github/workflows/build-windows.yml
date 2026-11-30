@@ -37,9 +37,15 @@ jobs:
         run: |
           function Invoke-Checked {
             param([Parameter(Mandatory = $true)][string[]]$Arguments)
-            & python @Arguments
-            if ($LASTEXITCODE -ne 0) {
-              throw "python $($Arguments -join ' ') failed with exit code $LASTEXITCODE"
+            $output = & python @Arguments 2>&1
+            $exitCode = $LASTEXITCODE
+            $output | ForEach-Object { Write-Host $_ }
+            if ($exitCode -ne 0) {
+              $details = ($output | Select-Object -Last 8) -join ' ; '
+              $message = "python $($Arguments -join ' ') failed with exit code $exitCode. $details"
+              $annotation = $message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              Write-Host "::error title=GazePilot source gate::$annotation"
+              throw $message
             }
           }
           Invoke-Checked @("-m", "ruff", "check", ".")
