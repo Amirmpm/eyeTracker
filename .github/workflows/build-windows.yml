@@ -76,9 +76,13 @@ jobs:
           $log = Join-Path $env:LOCALAPPDATA "GazePilot/logs/GazePilot.log"
           if (Test-Path $log) {
             Copy-Item $log (Join-Path $PWD "dist/GazePilot/frozen-healthcheck.log") -Force
-            Get-Content $log
+            $details = (Get-Content $log -Tail 12 | Out-String).Trim()
+            Write-Host $details
+            $annotation = $details.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Host "::error title=Frozen runtime health-check details::$annotation"
           } else {
             Write-Warning "No GazePilot health-check log was created."
+            Write-Host "::error title=Frozen runtime health-check details::No GazePilot log file was created."
           }
 
       - name: Upload unverified Windows build for debugging
