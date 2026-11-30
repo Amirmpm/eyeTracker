@@ -112,8 +112,12 @@ jobs:
           Expand-Archive -Path $portableArchive -DestinationPath $portableDir
           try {
             $app = Join-Path $portableDir "GazePilot.exe"
-            & $app --healthcheck
-            if ($LASTEXITCODE -ne 0) { throw "Portable archive health check failed with exit code $LASTEXITCODE" }
+            $env:GAZEPILOT_HEALTHCHECK_LOG = Join-Path $env:RUNNER_TEMP "GazePilot-portable-healthcheck.log"
+            if (Test-Path $env:GAZEPILOT_HEALTHCHECK_LOG) { Remove-Item $env:GAZEPILOT_HEALTHCHECK_LOG -Force }
+            $process = Start-Process -FilePath $app -ArgumentList "--healthcheck" -Wait -PassThru
+            $exitCode = $process.ExitCode
+            if (Test-Path $env:GAZEPILOT_HEALTHCHECK_LOG) { Get-Content $env:GAZEPILOT_HEALTHCHECK_LOG }
+            if ($exitCode -ne 0) { throw "Portable archive health check failed with exit code $exitCode" }
           } finally {
             if (Test-Path $portableDir) { Remove-Item $portableDir -Recurse -Force }
           }
@@ -129,18 +133,22 @@ jobs:
         run: |
           $smokeDir = Join-Path $env:RUNNER_TEMP ("GazePilot-installer-smoke-" + [guid]::NewGuid())
           $installer = Join-Path $PWD "dist\GazePilot-Setup-0.1.0-win-x64.exe"
-          & $installer /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOICONS "/DIR=$smokeDir"
-          if ($LASTEXITCODE -ne 0) { throw "Silent install failed with exit code $LASTEXITCODE" }
+          $installerArgs = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOICONS `"/DIR=$smokeDir`""
+          $installProcess = Start-Process -FilePath $installer -ArgumentList $installerArgs -Wait -PassThru
+          if ($installProcess.ExitCode -ne 0) { throw "Silent install failed with exit code $($installProcess.ExitCode)" }
           try {
             $app = Join-Path $smokeDir "GazePilot.exe"
             if (-not (Test-Path $app)) { throw "Installer did not create GazePilot.exe" }
-            & $app --healthcheck
-            if ($LASTEXITCODE -ne 0) { throw "Installed runtime health check failed with exit code $LASTEXITCODE" }
+            $env:GAZEPILOT_HEALTHCHECK_LOG = Join-Path $env:RUNNER_TEMP "GazePilot-installed-healthcheck.log"
+            if (Test-Path $env:GAZEPILOT_HEALTHCHECK_LOG) { Remove-Item $env:GAZEPILOT_HEALTHCHECK_LOG -Force }
+            $healthProcess = Start-Process -FilePath $app -ArgumentList "--healthcheck" -Wait -PassThru
+            if (Test-Path $env:GAZEPILOT_HEALTHCHECK_LOG) { Get-Content $env:GAZEPILOT_HEALTHCHECK_LOG }
+            if ($healthProcess.ExitCode -ne 0) { throw "Installed runtime health check failed with exit code $($healthProcess.ExitCode)" }
           } finally {
             $uninstaller = Join-Path $smokeDir "unins000.exe"
             if (Test-Path $uninstaller) {
-              & $uninstaller /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-              if ($LASTEXITCODE -ne 0) { throw "Silent uninstall failed with exit code $LASTEXITCODE" }
+              $uninstallProcess = Start-Process -FilePath $uninstaller -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru
+              if ($uninstallProcess.ExitCode -ne 0) { throw "Silent uninstall failed with exit code $($uninstallProcess.ExitCode)" }
             }
           }
 
