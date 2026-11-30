@@ -66,23 +66,31 @@ jobs:
         shell: pwsh
         run: |
           $portableExe = Join-Path $PWD "dist\GazePilot\GazePilot.exe"
+          $env:GAZEPILOT_HEALTHCHECK_LOG = Join-Path $env:RUNNER_TEMP "GazePilot-frozen-healthcheck.log"
+          if (Test-Path $env:GAZEPILOT_HEALTHCHECK_LOG) { Remove-Item $env:GAZEPILOT_HEALTHCHECK_LOG -Force }
           & $portableExe --healthcheck
-          if ($LASTEXITCODE -ne 0) { throw "Frozen runtime health check failed with exit code $LASTEXITCODE" }
+          $exitCode = $LASTEXITCODE
+          if (Test-Path $env:GAZEPILOT_HEALTHCHECK_LOG) { Get-Content $env:GAZEPILOT_HEALTHCHECK_LOG }
+          if ($exitCode -ne 0) { throw "Frozen runtime health check failed with exit code $exitCode" }
 
       - name: Collect frozen runtime diagnostics
         if: failure() && steps.frozen-runtime.outcome == 'failure'
         shell: pwsh
         run: |
-          $log = Join-Path $env:LOCALAPPDATA "GazePilot/logs/GazePilot.log"
-          if (Test-Path $log) {
-            Copy-Item $log (Join-Path $PWD "dist/GazePilot/frozen-healthcheck.log") -Force
-            $details = (Get-Content $log -Tail 12 | Out-String).Trim()
-            Write-Host $details
+          $healthcheckLog = Join-Path $env:RUNNER_TEMP "GazePilot-frozen-healthcheck.log"
+          $appLog = Join-Path $env:LOCALAPPDATA "GazePilot/logs/GazePilot.log"
+          $logs = @($healthcheckLog, $appLog) | Where-Object { Test-Path $_ }
+          if ($logs.Count -gt 0) {
+            foreach ($log in $logs) {
+              Copy-Item $log (Join-Path $PWD ("dist/GazePilot/" + [IO.Path]::GetFileName($log))) -Force
+              Get-Content $log -Tail 20
+            }
+            $details = (($logs | ForEach-Object { Get-Content $_ -Tail 20 }) -join ' ; ')
             $annotation = $details.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
             Write-Host "::error title=Frozen runtime health-check details::$annotation"
           } else {
-            Write-Warning "No GazePilot health-check log was created."
-            Write-Host "::error title=Frozen runtime health-check details::No GazePilot log file was created."
+            Write-Warning "No GazePilot health-check diagnostic or application log was created."
+            Write-Host "::error title=Frozen runtime health-check details::No health-check or application log was created."
           }
 
       - name: Upload unverified Windows build for debugging
