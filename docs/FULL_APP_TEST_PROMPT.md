@@ -4,8 +4,8 @@ You are the QA agent for **GazePilot**, a local webcam-based desktop gaze-tracki
 
 ## Test environment and safety
 
-1. Check out the latest commit from branch `arena/25b9fb75-eyetracker` (PR #1), then report the exact commit SHA.
-2. Use 64-bit Windows 10 or 11 and CPython 3.11. Record Windows build, Python version, display resolution/scaling, camera model, and whether the app was run from source or the packaged diagnostic artifact.
+1. Check out commit `8921d08a8c7f8a5453024c2b27b5a23c74130dd2` from branch `arena/25b9fb75-eyetracker`, then report the exact commit SHA. This is the source revision used to build the current CI artifact.
+2. Use 64-bit Windows 10 or 11 and CPython 3.11. Record Windows build, Python version, display resolution/scaling, camera model, and whether the app was run from source or the packaged CI artifact.
 3. The attached screenshot shows the fullscreen calibration introduction (“Give your screen a moment of focus…”, 13 points). The user reports that the app freezes there. Reproduce this first and identify the exact action/state where progress stops.
 4. Protect privacy: never save or upload webcam frames or face recordings. Screenshots/video must show only the app UI; crop or blur any live camera preview or personal information. Do not post logs containing personal paths publicly.
 
@@ -23,7 +23,7 @@ python scripts\smoke_ui.py
 
 Record each command’s exit code and relevant output. Launch source mode with `python -m gaze_tracker`. If the health check fails, stop and report the exact missing dependency/model error before attempting the functional tests.
 
-The GitHub Actions artifact named `GazePilot-Windows-x64-unverified` is diagnostic only. Test only the artifact built from the exact commit under test; older run artifacts may contain stale code. If available, test it separately from source mode, clearly mark it **unverified**, and do not treat it as a release. Record the on-disk size of the folder, executable, and model; do not publish it. The requested target of a roughly 2 MB *standalone* release may be impossible with the bundled Python, Qt, OpenCV, MediaPipe, scikit-learn, and model; report the actual sizes rather than stripping runtime dependencies.
+The current GitHub Actions artifact is `GazePilot-Windows-x64` from run [46524701602](https://github.com/Amirmpm/eyeTracker/actions/runs/46524701602), built from commit `8921d08`. CI passed its frozen-runtime, portable-archive, and silent installer/uninstaller checks, but this does not replace your webcam and end-to-end QA. Test this exact artifact separately from source mode; older artifacts may contain stale or unverified code. The combined Actions archive is 311,002,096 bytes and expires on 2026-12-30; record the actual on-disk sizes of the installer, portable ZIP, extracted folder, executable, and model. Do not publish or call it a public release. The requested ~2 MB *standalone* release is not achievable with the bundled Python, Qt, OpenCV, MediaPipe, scikit-learn, and model; report sizes rather than stripping runtime dependencies.
 
 ## Required functional tests
 

@@ -35,9 +35,11 @@ The build downloads the model at build time from the upstream model URL and veri
 
 ## Current verification status (2026-11-30)
 
-A Windows Actions run on the current branch passed dependency installation, model checksum verification, source checks, the offscreen UI construction smoke test, the source runtime health check, icon generation, and the PyInstaller onedir build. The frozen executable health check then failed with exit code 1, so portable-archive checks, installer creation/smoke tests, checksums, and release publication were skipped.
+The latest Windows Actions run, [46524701602](https://github.com/Amirmpm/eyeTracker/actions/runs/46524701602) on commit `8921d08`, passed dependency installation, model checksum verification, source checks, the offscreen UI smoke test, source and frozen-runtime health checks, portable-archive extraction/health check, silent installer and uninstaller smoke tests, and checksum generation. The workflow uploaded a `GazePilot-Windows-x64` artifact that expires on 2026-12-30. This is a CI artifact, not a public GitHub Release.
 
-The run uploaded a **diagnostic-only, unverified onedir build** containing `GazePilot.exe` ([workflow run](https://github.com/Amirmpm/eyeTracker/actions/runs/46517677001)). It expires on 2026-12-07 and must not be distributed as a release. No installer, verified portable package, version tag, or GitHub Release has been published. Diagnose and pass the frozen health check before attempting a release.
+The combined Actions artifact archive is **311,002,096 bytes** (about 311 MB / 296.5 MiB) and contains the Windows installer, portable ZIP, and checksums. That is far above the requested ~2 MB target. A 2 MB download would need to be an online bootstrapper that fetches the much larger runtime/model; it would not be a standalone or offline installation. The exact individual installer and portable-ZIP sizes are not represented by the combined artifact size.
+
+Automated packaging checks are now green, but they do not verify webcam permissions/drivers, all calibration interactions, multi-monitor behavior, or real-user tracking accuracy. No version tag or public GitHub Release has been published. Complete the manual testing gate below before publication.
 
 ## Required manual release gate
 
