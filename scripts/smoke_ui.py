@@ -9,19 +9,23 @@ temporary folder and no webcam is started.
 from __future__ import annotations
 
 import os
+import sys
 import tempfile
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from gaze_tracker.config import AppSettings
-from gaze_tracker.core.screen import ScreenMapping
-from gaze_tracker.ui.flows import CalibrationWindow, ValidationWindow
-from gaze_tracker.ui.main_window import MainWindow
-from gaze_tracker.ui.pages import SettingsPage
+from gaze_tracker.config import AppSettings  # noqa: E402
+from gaze_tracker.core.screen import ScreenMapping  # noqa: E402
+from gaze_tracker.ui.flows import CalibrationWindow, ValidationWindow  # noqa: E402
+from gaze_tracker.ui.main_window import MainWindow  # noqa: E402
+from gaze_tracker.ui.pages import SettingsPage  # noqa: E402
 
 
 def main() -> int:
