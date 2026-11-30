@@ -49,11 +49,33 @@ jobs:
         run: python -m PyInstaller --noconfirm --clean GazePilot.spec
 
       - name: Verify the frozen runtime and bundled model
+        id: frozen-runtime
         shell: pwsh
         run: |
           $portableExe = Join-Path $PWD "dist\GazePilot\GazePilot.exe"
           & $portableExe --healthcheck
           if ($LASTEXITCODE -ne 0) { throw "Frozen runtime health check failed with exit code $LASTEXITCODE" }
+
+      - name: Collect frozen runtime diagnostics
+        if: failure() && steps.frozen-runtime.outcome == 'failure'
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:LOCALAPPDATA "GazePilot/logs/GazePilot.log"
+          if (Test-Path $log) {
+            Copy-Item $log (Join-Path $PWD "dist/GazePilot/frozen-healthcheck.log") -Force
+            Get-Content $log
+          } else {
+            Write-Warning "No GazePilot health-check log was created."
+          }
+
+      - name: Upload unverified Windows build for debugging
+        if: failure() && steps.frozen-runtime.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: GazePilot-Windows-x64-unverified
+          path: dist/GazePilot/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Create and smoke-test portable archive
         shell: pwsh
