@@ -68,8 +68,9 @@ jobs:
           $portableExe = Join-Path $PWD "dist\GazePilot\GazePilot.exe"
           $env:GAZEPILOT_HEALTHCHECK_LOG = Join-Path $env:RUNNER_TEMP "GazePilot-frozen-healthcheck.log"
           if (Test-Path $env:GAZEPILOT_HEALTHCHECK_LOG) { Remove-Item $env:GAZEPILOT_HEALTHCHECK_LOG -Force }
-          & $portableExe --healthcheck
-          $exitCode = $LASTEXITCODE
+          $process = Start-Process -FilePath $portableExe -ArgumentList "--healthcheck" -Wait -PassThru
+          $exitCode = $process.ExitCode
+          Write-Host "Frozen runtime process exit code: $exitCode"
           if (Test-Path $env:GAZEPILOT_HEALTHCHECK_LOG) { Get-Content $env:GAZEPILOT_HEALTHCHECK_LOG }
           if ($exitCode -ne 0) { throw "Frozen runtime health check failed with exit code $exitCode" }
 
