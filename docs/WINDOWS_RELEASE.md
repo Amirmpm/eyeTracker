@@ -29,7 +29,11 @@ The build downloads the model at build time from the upstream model URL and veri
 4. When the test is approved, push a version tag such as `v0.1.0` on the current source branch. The tag workflow builds and creates the GitHub Release.
 5. Verify the release page and uploaded file hashes. Do not describe a release as published until the release page and files are confirmed.
 
-No Windows executable, installer test, GitHub Release, tag, or signature is claimed for the current sandbox branch. The build is configured but still requires execution on Windows.
+## Current verification status (2026-11-30)
+
+A Windows Actions run on the current branch passed dependency installation, model checksum verification, source checks, the offscreen UI construction smoke test, the source runtime health check, icon generation, and the PyInstaller onedir build. The frozen executable health check then failed with exit code 1, so portable-archive checks, installer creation/smoke tests, checksums, and release publication were skipped.
+
+The run uploaded a **diagnostic-only, unverified onedir build** containing `GazePilot.exe` ([workflow run](https://github.com/Amirmpm/eyeTracker/actions/runs/46517677001)). It expires on 2026-12-07 and must not be distributed as a release. No installer, verified portable package, version tag, or GitHub Release has been published. Diagnose and pass the frozen health check before attempting a release.
 
 ## Required manual release gate
 

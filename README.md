@@ -2,7 +2,7 @@
 
 **Local webcam gaze tracking for Windows desktop displays.** GazePilot combines refined facial/iris landmarks, relative eye geometry, approximate head pose, and a per-person calibration model. It shows a click-through gaze indicator on the selected monitor and includes a separate test flow that measures screen error on target locations excluded from calibration.
 
-> **Engineering status:** this repository now contains the modular desktop application, calibration/evaluation flows, tests, and a Windows packaging pipeline. The current sandbox is Linux and has no webcam, no Windows runner, and no system OpenGL runtime; a Windows installer has **not** been built or end-to-end tested here. No measured accuracy claim is made. Use the Windows release workflow described below to create the installer and portable package.
+> **Engineering status:** this repository contains the modular desktop application, calibration/evaluation flows, tests, and a Windows packaging pipeline. The Linux development sandbox has no webcam or system OpenGL runtime. A Windows Actions run passed source checks and the offscreen UI smoke test and built the onedir application, but the frozen executable health check failed, so no installer or verified portable release is available. A short-lived, unverified diagnostic build is linked in [Windows release status](docs/WINDOWS_RELEASE.md); do not distribute it. No measured accuracy claim is made.
 
 ## What it does
 
