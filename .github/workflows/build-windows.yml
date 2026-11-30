@@ -1,0 +1,131 @@
+name: Build Windows release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install application and packaging dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements-dev.txt
+
+      - name: Verify dependency consistency
+        run: python -m pip check
+
+      - name: Fetch and verify the pinned local landmark model
+        run: python scripts/download_model.py
+
+      - name: Run source quality gates and runtime health check
+        shell: pwsh
+        run: |
+          python -m ruff check .
+          python -m ruff format --check .
+          python -m pytest -q
+          python -m compileall -q gaze_tracker scripts tests run_app.py
+          python scripts/smoke_ui.py
+          python -m gaze_tracker.app --healthcheck
+
+      - name: Generate the Windows application icon
+        run: python scripts/create_icon.py
+
+      - name: Build portable application folder
+        run: python -m PyInstaller --noconfirm --clean GazePilot.spec
+
+      - name: Verify the frozen runtime and bundled model
+        shell: pwsh
+        run: |
+          $portableExe = Join-Path $PWD "dist\GazePilot\GazePilot.exe"
+          & $portableExe --healthcheck
+          if ($LASTEXITCODE -ne 0) { throw "Frozen runtime health check failed with exit code $LASTEXITCODE" }
+
+      - name: Create and smoke-test portable archive
+        shell: pwsh
+        run: |
+          $portableArchive = "dist/GazePilot-portable-0.1.0-win-x64.zip"
+          Compress-Archive -Path dist/GazePilot/* -DestinationPath $portableArchive -CompressionLevel Optimal
+          $portableDir = Join-Path $env:RUNNER_TEMP ("GazePilot-portable-smoke-" + [guid]::NewGuid())
+          Expand-Archive -Path $portableArchive -DestinationPath $portableDir
+          try {
+            $app = Join-Path $portableDir "GazePilot.exe"
+            & $app --healthcheck
+            if ($LASTEXITCODE -ne 0) { throw "Portable archive health check failed with exit code $LASTEXITCODE" }
+          } finally {
+            if (Test-Path $portableDir) { Remove-Item $portableDir -Recurse -Force }
+          }
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build Windows installer
+        run: iscc.exe installer/GazePilot.iss
+
+      - name: Smoke-test installer and uninstaller
+        shell: pwsh
+        run: |
+          $smokeDir = Join-Path $env:RUNNER_TEMP ("GazePilot-installer-smoke-" + [guid]::NewGuid())
+          $installer = Join-Path $PWD "dist\GazePilot-Setup-0.1.0-win-x64.exe"
+          & $installer /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOICONS "/DIR=$smokeDir"
+          if ($LASTEXITCODE -ne 0) { throw "Silent install failed with exit code $LASTEXITCODE" }
+          try {
+            $app = Join-Path $smokeDir "GazePilot.exe"
+            if (-not (Test-Path $app)) { throw "Installer did not create GazePilot.exe" }
+            & $app --healthcheck
+            if ($LASTEXITCODE -ne 0) { throw "Installed runtime health check failed with exit code $LASTEXITCODE" }
+          } finally {
+            $uninstaller = Join-Path $smokeDir "unins000.exe"
+            if (Test-Path $uninstaller) {
+              & $uninstaller /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+              if ($LASTEXITCODE -ne 0) { throw "Silent uninstall failed with exit code $LASTEXITCODE" }
+            }
+          }
+
+      - name: Create SHA-256 checksums
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem dist -File | Where-Object { $_.Extension -in ".exe", ".zip" }
+          $lines = foreach ($file in $files) {
+            $hash = Get-FileHash $file.FullName -Algorithm SHA256
+            "$($hash.Hash.ToLower())  $($file.Name)"
+          }
+          $lines | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: GazePilot-Windows-x64
+          path: |
+            dist/GazePilot-Setup-0.1.0-win-x64.exe
+            dist/GazePilot-portable-0.1.0-win-x64.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release for version tags
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release create $env:GITHUB_REF_NAME `
+            dist/GazePilot-Setup-0.1.0-win-x64.exe `
+            dist/GazePilot-portable-0.1.0-win-x64.zip `
+            dist/SHA256SUMS.txt `
+            --title "GazePilot $env:GITHUB_REF_NAME" `
+            --generate-notes
