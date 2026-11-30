@@ -35,12 +35,19 @@ jobs:
       - name: Run source quality gates and runtime health check
         shell: pwsh
         run: |
-          python -m ruff check .
-          python -m ruff format --check .
-          python -m pytest -q
-          python -m compileall -q gaze_tracker scripts tests run_app.py
-          python scripts/smoke_ui.py
-          python -m gaze_tracker.app --healthcheck
+          function Invoke-Checked {
+            param([Parameter(Mandatory = $true)][string[]]$Arguments)
+            & python @Arguments
+            if ($LASTEXITCODE -ne 0) {
+              throw "python $($Arguments -join ' ') failed with exit code $LASTEXITCODE"
+            }
+          }
+          Invoke-Checked @("-m", "ruff", "check", ".")
+          Invoke-Checked @("-m", "ruff", "format", "--check", ".")
+          Invoke-Checked @("-m", "pytest", "-q")
+          Invoke-Checked @("-m", "compileall", "-q", "gaze_tracker", "scripts", "tests", "run_app.py")
+          Invoke-Checked @("scripts/smoke_ui.py")
+          Invoke-Checked @("-m", "gaze_tracker.app", "--healthcheck")
 
       - name: Generate the Windows application icon
         run: python scripts/create_icon.py

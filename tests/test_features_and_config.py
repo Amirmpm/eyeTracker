@@ -105,7 +105,10 @@ def test_settings_store_validates_values_and_round_trips(tmp_path) -> None:
     )
     assert safe.camera_index == 0
     assert safe.theme == "dark"
-    assert safe.gaze_color == "#66E2C2"
+    assert safe.gaze_color == "#55A6FF"
+
+    legacy = AppSettings.from_mapping({"gaze_color": "#66E2C2"})
+    assert legacy.gaze_color == "#55A6FF"
 
 
 def test_runtime_and_download_script_share_the_pinned_model_checksum() -> None:

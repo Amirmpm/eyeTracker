@@ -4,9 +4,9 @@
       <stop offset="0" stop-color="#0b1d33"/>
       <stop offset="1" stop-color="#102a43"/>
     </linearGradient>
-    <linearGradient id="mint" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#63e0b8"/>
-      <stop offset="1" stop-color="#89e9c5"/>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4F9BFF"/>
+      <stop offset="1" stop-color="#8CBFFF"/>
     </linearGradient>
     <linearGradient id="eye" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#f4fbfc"/>
@@ -14,12 +14,12 @@
     </linearGradient>
   </defs>
   <rect x="20" y="20" width="472" height="472" rx="126" fill="url(#bg)"/>
-  <path d="M90 205C127 105 255 65 372 128" fill="none" stroke="url(#mint)" stroke-width="15" stroke-linecap="round"/>
-  <path d="M395 154C461 260 420 386 316 426C211 466 96 395 80 305" fill="none" stroke="url(#mint)" stroke-width="15" stroke-linecap="round"/>
-  <path d="m370 128 62-28-20 64-13-31z" fill="url(#mint)"/>
+  <path d="M90 205C127 105 255 65 372 128" fill="none" stroke="url(#blue)" stroke-width="15" stroke-linecap="round"/>
+  <path d="M395 154C461 260 420 386 316 426C211 466 96 395 80 305" fill="none" stroke="url(#blue)" stroke-width="15" stroke-linecap="round"/>
+  <path d="m370 128 62-28-20 64-13-31z" fill="url(#blue)"/>
   <path d="M74 256c48-74 113-112 182-112s134 38 182 112c-48 74-113 112-182 112S122 330 74 256Z"
         fill="none" stroke="url(#eye)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="256" cy="256" r="76" fill="url(#mint)"/>
+  <circle cx="256" cy="256" r="76" fill="url(#blue)"/>
   <circle cx="256" cy="256" r="34" fill="#0b1d33"/>
   <circle cx="280" cy="231" r="13" fill="#f7fffd"/>
 </svg>

@@ -53,7 +53,7 @@ class GazeOverlay(QWidget):
         self,
         mapping: ScreenMapping,
         *,
-        color: str = "#66E2C2",
+        color: str = "#55A6FF",
         size: int = 18,
         show_trail: bool = True,
         minimum_confidence: float = 0.36,
@@ -198,26 +198,28 @@ class CalibrationWindow(QWidget):
             | Qt.WindowType.WindowStaysOnTopHint
         )
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
-        self.setCursor(Qt.CursorShape.BlankCursor)
+        self.setCursor(Qt.CursorShape.ArrowCursor)
         self.setStyleSheet("background: #091014; color: #F1F6F7;")
-        self.start_button = QPushButton("Begin calibration")
+        # These controls are positioned over the fullscreen canvas, so they must
+        # be actual children of this window rather than hidden top-level widgets.
+        self.start_button = QPushButton("Begin calibration", self)
         self.start_button.setObjectName("primary")
         self.start_button.clicked.connect(self.begin)
-        self.repeat_button = QPushButton("Repeat this point")
+        self.repeat_button = QPushButton("Repeat this point", self)
         self.repeat_button.clicked.connect(self.repeat_current)
-        self.previous_button = QPushButton("← Previous")
+        self.previous_button = QPushButton("← Previous", self)
         self.previous_button.clicked.connect(self.previous_point)
-        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button = QPushButton("Cancel", self)
         self.cancel_button.clicked.connect(self.cancel)
-        self.continue_button = QPushButton("Fit calibration")
+        self.continue_button = QPushButton("Fit calibration", self)
         self.continue_button.setObjectName("primary")
         self.continue_button.clicked.connect(self.finish)
-        self.review_combo = QComboBox()
+        self.review_combo = QComboBox(self)
         self.review_combo.setStyleSheet(
             "QComboBox { background: #15232B; color: #EAF3F4; border: 1px solid #31434A; "
             "border-radius: 9px; padding: 9px 12px; }"
         )
-        self.repeat_selected_button = QPushButton("Repeat selected point")
+        self.repeat_selected_button = QPushButton("Repeat selected point", self)
         self.repeat_selected_button.clicked.connect(self._repeat_selected)
         self.repeat_button.hide()
         self.previous_button.hide()
@@ -252,6 +254,7 @@ class CalibrationWindow(QWidget):
         if self._started:
             return
         self._started = True
+        self.setCursor(Qt.CursorShape.BlankCursor)
         self.start_button.hide()
         self.repeat_button.show()
         self.previous_button.show()
@@ -373,6 +376,7 @@ class CalibrationWindow(QWidget):
         if self._reviewing_single:
             self._reviewing_single = False
             self.is_complete = True
+            self.setCursor(Qt.CursorShape.ArrowCursor)
             self._reason = "Point updated. Review another point or fit the calibration model."
             self._show_review_controls()
             self.update()
@@ -381,6 +385,7 @@ class CalibrationWindow(QWidget):
             self._start_point(self.index + 1)
         else:
             self.is_complete = True
+            self.setCursor(Qt.CursorShape.ArrowCursor)
             self._reason = "Review the collected points, then continue to model selection."
             self._show_review_controls()
             self.update()
@@ -414,9 +419,9 @@ class CalibrationWindow(QWidget):
         background = QLinearGradient(0, 0, self.width(), self.height())
         background.setColorAt(0, QColor("#0A1116"))
         background.setColorAt(0.56, QColor("#0C141A"))
-        background.setColorAt(1, QColor("#0D1A1C"))
+        background.setColorAt(1, QColor("#0E1D2C"))
         painter.fillRect(self.rect(), background)
-        painter.setPen(QColor("#69E2C3"))
+        painter.setPen(QColor("#55A6FF"))
         painter.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
         painter.drawText(30, 42, "GAZEPILOT   /   GUIDED CALIBRATION")
         painter.setPen(QColor("#7E909A"))
@@ -428,7 +433,7 @@ class CalibrationWindow(QWidget):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor("#22323A"))
         painter.drawRoundedRect(track, 1.5, 1.5)
-        painter.setBrush(QColor("#69E2C3"))
+        painter.setBrush(QColor("#55A6FF"))
         painter.drawRoundedRect(
             QRectF(track.left(), track.top(), track.width() * progress, track.height()), 1.5, 1.5
         )
@@ -443,7 +448,7 @@ class CalibrationWindow(QWidget):
 
     def _draw_intro(self, painter: QPainter) -> None:
         center_x, center_y = self.width() / 2, self.height() * 0.43
-        painter.setPen(QColor("#69E2C3"))
+        painter.setPen(QColor("#55A6FF"))
         painter.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
         painter.drawText(
             QRectF(0, center_y - 144, self.width(), 22),
@@ -475,7 +480,7 @@ class CalibrationWindow(QWidget):
 
     def _draw_complete(self, painter: QPainter) -> None:
         center_y = self.height() * 0.43
-        painter.setPen(QColor("#69E2C3"))
+        painter.setPen(QColor("#55A6FF"))
         painter.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
         painter.drawText(
             QRectF(0, center_y - 106, self.width(), 22),
@@ -498,7 +503,7 @@ class CalibrationWindow(QWidget):
             Qt.AlignmentFlag.AlignCenter,
             f"{good} of 13 points have at least 8 stable frames · review and repeat any point before continuing",
         )
-        painter.setPen(QColor("#69E2C3"))
+        painter.setPen(QColor("#55A6FF"))
         painter.setFont(QFont("Segoe UI", 11, QFont.Weight.DemiBold))
         painter.drawText(
             QRectF(0, center_y + 38, self.width(), 26),
@@ -513,7 +518,7 @@ class CalibrationWindow(QWidget):
         pulse = 0.5 + 0.5 * math.sin(elapsed * 4.0)
         self._draw_target_at(painter, center, pulse)
 
-        painter.setPen(QColor("#69E2C3"))
+        painter.setPen(QColor("#55A6FF"))
         painter.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
         painter.drawText(
             QRectF(0, 91, self.width(), 18),
@@ -547,13 +552,13 @@ class CalibrationWindow(QWidget):
     @staticmethod
     def _draw_target_at(painter: QPainter, center: QPointF, pulse: float) -> None:
         radius = 17 + 2.5 * pulse
-        painter.setPen(QPen(QColor(105, 226, 195, int(38 + 42 * pulse)), 2))
+        painter.setPen(QPen(QColor(85, 166, 255, int(38 + 42 * pulse)), 2))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawEllipse(center, radius + 14 + 4 * pulse, radius + 14 + 4 * pulse)
-        painter.setPen(QPen(QColor("#69E2C3"), 2))
+        painter.setPen(QPen(QColor("#55A6FF"), 2))
         painter.drawEllipse(center, radius, radius)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor("#69E2C3"))
+        painter.setBrush(QColor("#55A6FF"))
         painter.drawEllipse(center, 4.6, 4.6)
 
 
@@ -589,15 +594,15 @@ class ValidationWindow(QWidget):
             | Qt.WindowType.WindowStaysOnTopHint
         )
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
-        self.setCursor(Qt.CursorShape.BlankCursor)
+        self.setCursor(Qt.CursorShape.ArrowCursor)
         self.setStyleSheet("background: #091014; color: #F1F6F7;")
-        self.start_button = QPushButton("Start accuracy check")
+        self.start_button = QPushButton("Start accuracy check", self)
         self.start_button.setObjectName("primary")
         self.start_button.clicked.connect(self.begin)
-        self.finish_button = QPushButton("View measured results")
+        self.finish_button = QPushButton("View measured results", self)
         self.finish_button.setObjectName("primary")
         self.finish_button.clicked.connect(self.finish)
-        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button = QPushButton("Cancel", self)
         self.cancel_button.clicked.connect(self.cancel)
         self.finish_button.hide()
         self.timer = QTimer(self)
@@ -623,6 +628,7 @@ class ValidationWindow(QWidget):
     def begin(self) -> None:
         if not self.started:
             self.started = True
+            self.setCursor(Qt.CursorShape.BlankCursor)
             self.start_button.hide()
             self._start_target(0)
 
@@ -675,6 +681,7 @@ class ValidationWindow(QWidget):
                     self._start_target(self.index + 1)
                 else:
                     self.done = True
+                    self.setCursor(Qt.CursorShape.ArrowCursor)
                     self.finish_button.show()
                     self._reason = "All independent test targets are complete."
         self.update()
@@ -705,7 +712,7 @@ class ValidationWindow(QWidget):
         gradient = QLinearGradient(0, 0, self.width(), self.height())
         gradient.setColorAt(0, QColor("#0A1116"))
         gradient.setColorAt(0.58, QColor("#0C141A"))
-        gradient.setColorAt(1, QColor("#0D1A1C"))
+        gradient.setColorAt(1, QColor("#0E1D2C"))
         painter.fillRect(self.rect(), gradient)
         painter.setPen(QColor("#8FB7FF"))
         painter.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))

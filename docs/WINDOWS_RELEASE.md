@@ -9,6 +9,10 @@ Target is Windows 11 x64, with Windows 10 x64 expected to work where its webcam 
 - `scripts/build_windows.ps1` builds local artifacts, runs Ruff/pytest/compile checks and an offscreen Qt window-construction smoke test, verifies the frozen runtime in the build folder and portable archive, then performs a silent install/health-check/uninstall smoke test. `.github/workflows/build-windows.yml` runs the same source and packaged checks on `windows-latest`, uploads a 30-day Actions artifact, and creates a GitHub Release when a `v*` tag is pushed.
 - Release artifacts include `GazePilot-Setup-0.1.0-win-x64.exe`, `GazePilot-portable-0.1.0-win-x64.zip`, and `SHA256SUMS.txt`.
 
+## Size expectations
+
+A self-contained, offline Windows package must bundle the Python runtime, Qt, OpenCV, MediaPipe, NumPy, scikit-learn, and the landmark model. The prior diagnostic artifact was about 187 MB; that size is primarily the native runtimes and libraries, not the icon or application source. A roughly 2 MB download could only be a bootstrapper that fetches the much larger runtime and model on first use, and would require internet. Do not describe that as a 2 MB standalone/offline release.
+
 ## Build locally
 
 On a clean Windows 10/11 x64 system:
