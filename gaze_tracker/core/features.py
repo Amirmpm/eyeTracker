@@ -37,17 +37,23 @@ _EYES = (
     (362, 263, 386, 374, 473),
 )
 _POSE_LANDMARKS = (1, 152, 33, 263, 61, 291)
+# Approximate facial anchor points in OpenCV camera coordinates: +x right,
+# +y down, and +z away from the camera. Keeping the model in this coordinate
+# convention makes a frontal face solve to an approximately identity rotation;
+# the older y-up/z-toward-camera model introduced a 180-degree baseline flip.
 _POSE_MODEL_POINTS = np.asarray(
     [
         (0.0, 0.0, 0.0),
-        (0.0, -330.0, -65.0),
-        (-225.0, 170.0, -135.0),
-        (225.0, 170.0, -135.0),
-        (-150.0, -150.0, -125.0),
-        (150.0, -150.0, -125.0),
+        (0.0, 330.0, 65.0),
+        (-225.0, -170.0, 135.0),
+        (225.0, -170.0, 135.0),
+        (-150.0, 150.0, 125.0),
+        (150.0, 150.0, 125.0),
     ],
     dtype=np.float64,
 )
+_POSE_MAX_ANGLE_DEGREES = np.asarray((85.0, 85.0, 60.0), dtype=np.float64)
+_POSE_MAX_REPROJECTION_ERROR_RATIO = 0.08
 
 
 def _clip(value: float, low: float = 0.0, high: float = 1.0) -> float:
@@ -124,7 +130,7 @@ def estimate_head_pose(
         dtype=np.float64,
     )
     try:
-        ok, rotation_vector, _translation = cv2.solvePnP(
+        ok, rotation_vector, translation_vector = cv2.solvePnP(
             _POSE_MODEL_POINTS,
             image_points,
             camera_matrix,
@@ -134,6 +140,26 @@ def estimate_head_pose(
         if not ok:
             return None
         rotation, _ = cv2.Rodrigues(rotation_vector)
+        translation = np.asarray(translation_vector, dtype=np.float64).reshape(3)
+        camera_points = (_POSE_MODEL_POINTS @ rotation.T) + translation
+        if not np.isfinite(camera_points).all() or np.any(camera_points[:, 2] <= 1e-3):
+            return None
+
+        projected_points, _ = cv2.projectPoints(
+            _POSE_MODEL_POINTS,
+            rotation_vector,
+            translation_vector,
+            camera_matrix,
+            np.zeros((4, 1), dtype=np.float64),
+        )
+        reprojection_errors = np.linalg.norm(projected_points.reshape(-1, 2) - image_points, axis=1)
+        max_error = max(image_width, image_height) * _POSE_MAX_REPROJECTION_ERROR_RATIO
+        if (
+            not np.isfinite(reprojection_errors).all()
+            or float(np.sqrt(np.mean(np.square(reprojection_errors)))) > max_error
+        ):
+            return None
+
         singular = math.sqrt(rotation[0, 0] ** 2 + rotation[1, 0] ** 2)
         if singular > 1e-6:
             pitch = math.atan2(rotation[2, 1], rotation[2, 2])
@@ -143,8 +169,14 @@ def estimate_head_pose(
             pitch = math.atan2(-rotation[1, 2], rotation[1, 1])
             yaw = math.atan2(-rotation[2, 0], singular)
             roll = 0.0
-        pose = tuple(float(math.degrees(value)) for value in (yaw, pitch, roll))
-        return pose if np.isfinite(pose).all() else None
+        pose_array = np.asarray(
+            tuple(math.degrees(value) for value in (yaw, pitch, roll)), dtype=np.float64
+        )
+        if not np.isfinite(pose_array).all() or np.any(
+            np.abs(pose_array) > _POSE_MAX_ANGLE_DEGREES
+        ):
+            return None
+        return tuple(float(value) for value in pose_array)
     except (cv2.error, ValueError, np.linalg.LinAlgError):
         return None
 
@@ -193,7 +225,10 @@ def extract_gaze_features(
 
     pose = estimate_head_pose(points, image_width, image_height)
     pose_values = np.zeros(3, dtype=np.float64)
-    pose_quality = 0.68
+    # An unavailable/implausible pose should not be treated as neutral. Keep a
+    # low quality score so strict confidence settings can distinguish it from a
+    # valid frontal estimate.
+    pose_quality = 0.20
     if pose is not None:
         pose_values = np.asarray(pose, dtype=np.float64)
         yaw, pitch, roll = np.abs(pose_values)

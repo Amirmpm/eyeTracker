@@ -552,7 +552,12 @@ class MainWindow(QMainWindow):
         if self.worker is not None and self.worker.isRunning():
             self.worker.set_paused(False)
             self.tracking_page.reset_pause()
-        window = CalibrationWindow(mapping, self.settings.theme, self)
+        window = CalibrationWindow(
+            mapping,
+            self.settings.theme,
+            self,
+            confidence_threshold=self.settings.min_confidence,
+        )
         self.calibration_dialog = window
         window.completed.connect(self._calibration_collected)
         window.cancelled.connect(self._calibration_cancelled)

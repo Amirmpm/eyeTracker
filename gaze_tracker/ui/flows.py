@@ -173,10 +173,18 @@ class CalibrationWindow(QWidget):
     completed = Signal(object)
     cancelled = Signal()
 
-    def __init__(self, mapping: ScreenMapping, theme: str = "dark", parent=None) -> None:
+    def __init__(
+        self,
+        mapping: ScreenMapping,
+        theme: str = "dark",
+        parent=None,
+        *,
+        confidence_threshold: float = 0.36,
+    ) -> None:
         super().__init__(parent)
         self.mapping = mapping
         self.theme = theme
+        self.confidence_threshold = float(confidence_threshold)
         self.index = -1
         self.is_complete = False
         self._started = False
@@ -323,7 +331,9 @@ class CalibrationWindow(QWidget):
             packet.features is not None
             and packet.face_detected
             and not packet.blink
-            and packet.confidence >= 0.44
+            and packet.confidence >= self.confidence_threshold
+            # Eye visibility is an independent landmark-quality gate; the
+            # overall confidence setting is passed through from user settings.
             and packet.eye_confidence >= 0.25
         ):
             features = np.asarray(packet.features, dtype=np.float64)

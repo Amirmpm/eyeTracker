@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import csv
 import math
+import os
+import subprocess
+import sys
 from io import StringIO
+from pathlib import Path
 
 import pytest
 
@@ -119,6 +123,31 @@ def test_report_store_round_trip_and_latest_report(tmp_path) -> None:
     assert restored.points[0].target_id == "T01"
     assert restored.median_error_px == pytest.approx(report.median_error_px)
     assert "ridge" in restored.candidate_model_results
+
+
+def test_summary_script_bootstraps_repository_imports_from_another_directory(tmp_path) -> None:
+    observation = ValidationObservation("T01", 0.5, 0.5)
+    observation.add_frame((0.51, 0.52), 18.0, True)
+    report_path = ReportStore(tmp_path / "reports").save(
+        build_validation_report([observation], (1280, 720))
+    )
+    output_path = tmp_path / "validation-summary.csv"
+    script = Path(__file__).resolve().parents[1] / "scripts" / "summarize_reports.py"
+    environment = os.environ.copy()
+    environment.pop("PYTHONPATH", None)
+
+    result = subprocess.run(
+        [sys.executable, str(script), str(report_path), "--output", str(output_path)],
+        cwd=tmp_path,
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "Exported 1 validation report" in result.stderr
+    assert output_path.read_text(encoding="utf-8").startswith("file,created_at_utc,model,")
 
 
 def test_report_summary_script_exports_reproducible_metrics_to_csv(tmp_path) -> None:

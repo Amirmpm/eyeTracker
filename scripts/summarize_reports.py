@@ -15,8 +15,12 @@ import sys
 from pathlib import Path
 from typing import TextIO
 
-from gaze_tracker.config import reports_dir
-from gaze_tracker.core.evaluation import ValidationReport
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from gaze_tracker.config import reports_dir  # noqa: E402
+from gaze_tracker.core.evaluation import ValidationReport  # noqa: E402
 
 COLUMNS = (
     "file",

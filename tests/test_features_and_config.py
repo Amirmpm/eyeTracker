@@ -43,7 +43,9 @@ def test_feature_extractor_combines_iris_face_and_pose_features() -> None:
     assert np.isfinite(features).all()
     assert metadata["blink"] is False
     assert metadata["eye_confidence"] > 0.9
-    assert metadata["confidence"] > 0.5
+    assert metadata["confidence"] > 0.85
+    assert metadata["head_pose_ypr"] is not None
+    assert max(abs(angle) for angle in metadata["head_pose_ypr"]) < 5.0
     assert metadata["face_box"] is not None
 
 
