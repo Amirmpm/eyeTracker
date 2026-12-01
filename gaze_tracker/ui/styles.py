@@ -16,8 +16,10 @@ PALETTES = {
         "text": "#F1F6F7",
         "muted": "#94A4AF",
         "subtle": "#687983",
-        "accent": "#69E2C3",
-        "accent_dark": "#0E302B",
+        "accent": "#55A6FF",
+        "accent_hover": "#7CBCFF",
+        "accent_text": "#071A2B",
+        "accent_dark": "#102844",
         "blue": "#8FB7FF",
         "amber": "#F4C47E",
         "red": "#F58D95",
@@ -33,8 +35,10 @@ PALETTES = {
         "text": "#122029",
         "muted": "#657680",
         "subtle": "#8B9AA2",
-        "accent": "#168F78",
-        "accent_dark": "#D9F4ED",
+        "accent": "#2376D2",
+        "accent_hover": "#3989E3",
+        "accent_text": "#FFFFFF",
+        "accent_dark": "#E1EEFF",
         "blue": "#467AD1",
         "amber": "#B36D10",
         "red": "#C8505A",
@@ -75,8 +79,8 @@ def apply_theme(app: QApplication, theme: str) -> None:
         QPushButton:hover {{ background: {colors["surface3"]}; border-color: {colors["muted"]}; }}
         QPushButton:pressed {{ background: {colors["surface"]}; }}
         QPushButton:disabled {{ color: {colors["subtle"]}; background: {colors["surface2"]}; border-color: {colors["border"]}; }}
-        QPushButton#primary {{ background: {colors["accent"]}; color: #092019; border: 0; padding: 12px 18px; }}
-        QPushButton#primary:hover {{ background: #87EDD3; color: #092019; }}
+        QPushButton#primary {{ background: {colors["accent"]}; color: {colors["accent_text"]}; border: 0; padding: 12px 18px; }}
+        QPushButton#primary:hover {{ background: {colors["accent_hover"]}; color: {colors["accent_text"]}; }}
         QPushButton#secondary {{ background: {colors["surface2"]}; }}
         QPushButton#ghost {{ background: transparent; border: 0; color: {colors["muted"]}; text-align: left; }}
         QPushButton#ghost:hover {{ color: {colors["text"]}; background: {colors["surface2"]}; }}

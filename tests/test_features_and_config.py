@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from gaze_tracker.app import EXPECTED_MODEL_SHA256
+from gaze_tracker.app import EXPECTED_MODEL_SHA256, _healthcheck_line
 from gaze_tracker.config import AppSettings, SettingsStore
 from gaze_tracker.core.features import excessive_head_motion, extract_gaze_features
 from scripts.download_model import EXPECTED_SHA256
@@ -43,7 +43,9 @@ def test_feature_extractor_combines_iris_face_and_pose_features() -> None:
     assert np.isfinite(features).all()
     assert metadata["blink"] is False
     assert metadata["eye_confidence"] > 0.9
-    assert metadata["confidence"] > 0.5
+    assert metadata["confidence"] > 0.85
+    assert metadata["head_pose_ypr"] is not None
+    assert max(abs(angle) for angle in metadata["head_pose_ypr"]) < 5.0
     assert metadata["face_box"] is not None
 
 
@@ -105,12 +107,27 @@ def test_settings_store_validates_values_and_round_trips(tmp_path) -> None:
     )
     assert safe.camera_index == 0
     assert safe.theme == "dark"
-    assert safe.gaze_color == "#66E2C2"
+    assert safe.gaze_color == "#55A6FF"
+
+    legacy = AppSettings.from_mapping({"gaze_color": "#66E2C2"})
+    assert legacy.gaze_color == "#55A6FF"
 
 
 def test_runtime_and_download_script_share_the_pinned_model_checksum() -> None:
     assert EXPECTED_MODEL_SHA256 == EXPECTED_SHA256
     assert len(EXPECTED_MODEL_SHA256) == 64
+
+
+def test_healthcheck_diagnostics_are_written_without_console(monkeypatch, tmp_path) -> None:
+    import sys
+
+    diagnostic_path = tmp_path / "healthcheck.txt"
+    monkeypatch.setenv("GAZEPILOT_HEALTHCHECK_LOG", str(diagnostic_path))
+    monkeypatch.setattr(sys, "stdout", None)
+
+    _healthcheck_line("health check message")
+
+    assert diagnostic_path.read_text(encoding="utf-8") == "health check message\n"
 
 
 def test_windows_data_directory_uses_nonroaming_local_app_data(tmp_path, monkeypatch) -> None:

@@ -75,7 +75,7 @@ class AppSettings:
     min_confidence: float = 0.36
     smoothing: float = 0.52
     gaze_size: int = 18
-    gaze_color: str = "#66E2C2"
+    gaze_color: str = "#55A6FF"
     show_trail: bool = True
     show_overlay: bool = True
     monitor_name: str = ""
@@ -95,6 +95,8 @@ class AppSettings:
         try:
             int(color[1:], 16)
         except ValueError:
+            color = defaults.gaze_color
+        if color.upper() == "#66E2C2":
             color = defaults.gaze_color
         theme = values.get("theme", defaults.theme)
         if theme not in {"dark", "light"}:

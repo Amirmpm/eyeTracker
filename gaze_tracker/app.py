@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import logging
+import os
 import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -44,12 +45,21 @@ def _sha256(path: Path) -> str:
 
 
 def _healthcheck_line(message: str, *, error: bool = False) -> None:
+    diagnostic_path = os.environ.get("GAZEPILOT_HEALTHCHECK_LOG")
+    if diagnostic_path:
+        try:
+            path = Path(diagnostic_path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("a", encoding="utf-8") as stream:
+                stream.write(f"{message}\n")
+        except OSError:
+            logging.getLogger(__name__).exception("Unable to write health-check diagnostics")
+
+    logger = logging.getLogger(__name__)
+    logger.error(message) if error else logger.info(message)
     stream = sys.stderr if error else sys.stdout
     if stream is not None:
         print(message, file=stream)
-    else:
-        logger = logging.getLogger(__name__)
-        logger.error(message) if error else logger.info(message)
 
 
 def run_healthcheck() -> int:
@@ -106,8 +116,7 @@ def main() -> int:
             logging.getLogger(__name__).info("GazePilot version %s", __version__)
         return 0
     if args.healthcheck:
-        if sys.stdout is None:
-            configure_logging()
+        configure_logging()
         return run_healthcheck()
 
     configure_logging()

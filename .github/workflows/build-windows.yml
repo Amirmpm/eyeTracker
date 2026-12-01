@@ -35,12 +35,25 @@ jobs:
       - name: Run source quality gates and runtime health check
         shell: pwsh
         run: |
-          python -m ruff check .
-          python -m ruff format --check .
-          python -m pytest -q
-          python -m compileall -q gaze_tracker scripts tests run_app.py
-          python scripts/smoke_ui.py
-          python -m gaze_tracker.app --healthcheck
+          function Invoke-Checked {
+            param([Parameter(Mandatory = $true)][string[]]$Arguments)
+            $output = & python @Arguments 2>&1
+            $exitCode = $LASTEXITCODE
+            $output | ForEach-Object { Write-Host $_ }
+            if ($exitCode -ne 0) {
+              $details = ($output | Select-Object -Last 8) -join ' ; '
+              $message = "python $($Arguments -join ' ') failed with exit code $exitCode. $details"
+              $annotation = $message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              Write-Host "::error title=GazePilot source gate::$annotation"
+              throw $message
+            }
+          }
+          Invoke-Checked @("-m", "ruff", "check", ".")
+          Invoke-Checked @("-m", "ruff", "format", "--check", ".")
+          Invoke-Checked @("-m", "pytest", "-q")
+          Invoke-Checked @("-m", "compileall", "-q", "gaze_tracker", "scripts", "tests", "run_app.py")
+          Invoke-Checked @("scripts/smoke_ui.py")
+          Invoke-Checked @("-m", "gaze_tracker.app", "--healthcheck")
 
       - name: Generate the Windows application icon
         run: python scripts/create_icon.py
@@ -49,11 +62,46 @@ jobs:
         run: python -m PyInstaller --noconfirm --clean GazePilot.spec
 
       - name: Verify the frozen runtime and bundled model
+        id: frozen-runtime
         shell: pwsh
         run: |
           $portableExe = Join-Path $PWD "dist\GazePilot\GazePilot.exe"
-          & $portableExe --healthcheck
-          if ($LASTEXITCODE -ne 0) { throw "Frozen runtime health check failed with exit code $LASTEXITCODE" }
+          $env:GAZEPILOT_HEALTHCHECK_LOG = Join-Path $env:RUNNER_TEMP "GazePilot-frozen-healthcheck.log"
+          if (Test-Path $env:GAZEPILOT_HEALTHCHECK_LOG) { Remove-Item $env:GAZEPILOT_HEALTHCHECK_LOG -Force }
+          $process = Start-Process -FilePath $portableExe -ArgumentList "--healthcheck" -Wait -PassThru
+          $exitCode = $process.ExitCode
+          Write-Host "Frozen runtime process exit code: $exitCode"
+          if (Test-Path $env:GAZEPILOT_HEALTHCHECK_LOG) { Get-Content $env:GAZEPILOT_HEALTHCHECK_LOG }
+          if ($exitCode -ne 0) { throw "Frozen runtime health check failed with exit code $exitCode" }
+
+      - name: Collect frozen runtime diagnostics
+        if: failure() && steps.frozen-runtime.outcome == 'failure'
+        shell: pwsh
+        run: |
+          $healthcheckLog = Join-Path $env:RUNNER_TEMP "GazePilot-frozen-healthcheck.log"
+          $appLog = Join-Path $env:LOCALAPPDATA "GazePilot/logs/GazePilot.log"
+          $logs = @($healthcheckLog, $appLog) | Where-Object { Test-Path $_ }
+          if ($logs.Count -gt 0) {
+            foreach ($log in $logs) {
+              Copy-Item $log (Join-Path $PWD ("dist/GazePilot/" + [IO.Path]::GetFileName($log))) -Force
+              Get-Content $log -Tail 20
+            }
+            $details = (($logs | ForEach-Object { Get-Content $_ -Tail 20 }) -join ' ; ')
+            $annotation = $details.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Host "::error title=Frozen runtime health-check details::$annotation"
+          } else {
+            Write-Warning "No GazePilot health-check diagnostic or application log was created."
+            Write-Host "::error title=Frozen runtime health-check details::No health-check or application log was created."
+          }
+
+      - name: Upload unverified Windows build for debugging
+        if: failure() && steps.frozen-runtime.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: GazePilot-Windows-x64-unverified
+          path: dist/GazePilot/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Create and smoke-test portable archive
         shell: pwsh
@@ -64,8 +112,12 @@ jobs:
           Expand-Archive -Path $portableArchive -DestinationPath $portableDir
           try {
             $app = Join-Path $portableDir "GazePilot.exe"
-            & $app --healthcheck
-            if ($LASTEXITCODE -ne 0) { throw "Portable archive health check failed with exit code $LASTEXITCODE" }
+            $env:GAZEPILOT_HEALTHCHECK_LOG = Join-Path $env:RUNNER_TEMP "GazePilot-portable-healthcheck.log"
+            if (Test-Path $env:GAZEPILOT_HEALTHCHECK_LOG) { Remove-Item $env:GAZEPILOT_HEALTHCHECK_LOG -Force }
+            $process = Start-Process -FilePath $app -ArgumentList "--healthcheck" -Wait -PassThru
+            $exitCode = $process.ExitCode
+            if (Test-Path $env:GAZEPILOT_HEALTHCHECK_LOG) { Get-Content $env:GAZEPILOT_HEALTHCHECK_LOG }
+            if ($exitCode -ne 0) { throw "Portable archive health check failed with exit code $exitCode" }
           } finally {
             if (Test-Path $portableDir) { Remove-Item $portableDir -Recurse -Force }
           }
@@ -81,18 +133,22 @@ jobs:
         run: |
           $smokeDir = Join-Path $env:RUNNER_TEMP ("GazePilot-installer-smoke-" + [guid]::NewGuid())
           $installer = Join-Path $PWD "dist\GazePilot-Setup-0.1.0-win-x64.exe"
-          & $installer /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOICONS "/DIR=$smokeDir"
-          if ($LASTEXITCODE -ne 0) { throw "Silent install failed with exit code $LASTEXITCODE" }
+          $installerArgs = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOICONS `"/DIR=$smokeDir`""
+          $installProcess = Start-Process -FilePath $installer -ArgumentList $installerArgs -Wait -PassThru
+          if ($installProcess.ExitCode -ne 0) { throw "Silent install failed with exit code $($installProcess.ExitCode)" }
           try {
             $app = Join-Path $smokeDir "GazePilot.exe"
             if (-not (Test-Path $app)) { throw "Installer did not create GazePilot.exe" }
-            & $app --healthcheck
-            if ($LASTEXITCODE -ne 0) { throw "Installed runtime health check failed with exit code $LASTEXITCODE" }
+            $env:GAZEPILOT_HEALTHCHECK_LOG = Join-Path $env:RUNNER_TEMP "GazePilot-installed-healthcheck.log"
+            if (Test-Path $env:GAZEPILOT_HEALTHCHECK_LOG) { Remove-Item $env:GAZEPILOT_HEALTHCHECK_LOG -Force }
+            $healthProcess = Start-Process -FilePath $app -ArgumentList "--healthcheck" -Wait -PassThru
+            if (Test-Path $env:GAZEPILOT_HEALTHCHECK_LOG) { Get-Content $env:GAZEPILOT_HEALTHCHECK_LOG }
+            if ($healthProcess.ExitCode -ne 0) { throw "Installed runtime health check failed with exit code $($healthProcess.ExitCode)" }
           } finally {
             $uninstaller = Join-Path $smokeDir "unins000.exe"
             if (Test-Path $uninstaller) {
-              & $uninstaller /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-              if ($LASTEXITCODE -ne 0) { throw "Silent uninstall failed with exit code $LASTEXITCODE" }
+              $uninstallProcess = Start-Process -FilePath $uninstaller -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru
+              if ($uninstallProcess.ExitCode -ne 0) { throw "Silent uninstall failed with exit code $($uninstallProcess.ExitCode)" }
             }
           }
 

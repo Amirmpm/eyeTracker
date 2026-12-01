@@ -524,7 +524,7 @@ class SettingsPage(QWidget):
         self.size_slider.setRange(8, 36)
         self.size_value = _label("18 px", "muted")
         self.color_combo = QComboBox()
-        self.color_combo.addItem("Mint · #66E2C2", "#66E2C2")
+        self.color_combo.addItem("Blue · #55A6FF", "#55A6FF")
         self.color_combo.addItem("Sky · #8FB7FF", "#8FB7FF")
         self.color_combo.addItem("Warm · #F4C47E", "#F4C47E")
         self.show_overlay = QCheckBox("Show the floating gaze indicator on the selected monitor")
@@ -719,7 +719,7 @@ class SettingsPage(QWidget):
             min_confidence=self.confidence_slider.value() / 100.0,
             smoothing=self.smoothing_slider.value() / 100.0,
             gaze_size=self.size_slider.value(),
-            gaze_color=str(self.color_combo.currentData() or "#66E2C2"),
+            gaze_color=str(self.color_combo.currentData() or "#55A6FF"),
             show_trail=self.show_trail.isChecked(),
             show_overlay=self.show_overlay.isChecked(),
             monitor_name=str(self.monitor_combo.currentData() or ""),
